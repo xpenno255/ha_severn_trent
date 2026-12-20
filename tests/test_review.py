@@ -383,3 +383,15 @@ def test_smart_status_explains_missing_data(yesterday, average, status):
     })
     assert sensor.native_value == status
     assert sensor.extra_state_attributes["latest_daily_date"] == "2026-09-12"
+
+
+def test_device_serial_is_set_at_construction_not_by_mutation():
+    """Home Assistant 2027.12 rejects item assignment on device info."""
+    sensor, coordinator = sensor_instance(SevernTrentYesterdayUsageSensor, {"meter_id": "MSP_DEV"})
+    info = sensor.device_info
+    assert info["serial_number"] == "MSP_DEV"
+    coordinator.data["smart_meter"]["meter_id"] = "OTHER"
+    sensor._handle_coordinator_update()
+    assert sensor.device_info is info and info["serial_number"] == "MSP_DEV"
+    unknown, _ = sensor_instance(SevernTrentYesterdayUsageSensor, {})
+    assert "serial_number" not in unknown.device_info
