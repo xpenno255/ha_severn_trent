@@ -40,12 +40,18 @@ class SevernTrentBaseSensor(SensorEntity):
         self.coordinator = coordinator
         self._account_number = account_number
 
-        self._attr_device_info = DeviceInfo(
-            identifiers={(DOMAIN, self._account_number)},
-            name=f"Severn Trent Water ({self._account_number})",
-            manufacturer="Severn Trent",
-            model="Water Meter",
-        )
+        device: dict[str, Any] = {
+            "identifiers": {(DOMAIN, self._account_number)},
+            "name": f"Severn Trent Water ({self._account_number})",
+            "manufacturer": "Severn Trent",
+            "model": "Water Meter",
+        }
+        # The first refresh completes before entities are created, so the
+        # meter is normally known here. Omit the key otherwise, so a failed
+        # fetch never clears a serial number already in the device registry.
+        if meter_id := self._meter_id():
+            device["serial_number"] = meter_id
+        self._attr_device_info = DeviceInfo(**device)
 
     async def async_added_to_hass(self) -> None:
         await super().async_added_to_hass()
@@ -61,9 +67,6 @@ class SevernTrentBaseSensor(SensorEntity):
         return smart_meter.get("meter_id") or manual_meter.get("meter_id")
 
     def _handle_coordinator_update(self) -> None:
-        meter_id = self._meter_id()
-        if meter_id and self._attr_device_info:
-            self._attr_device_info["serial_number"] = meter_id
         self._attr_available = self.coordinator.last_update_success and self._attr_native_value is not None
         self.async_write_ha_state()
 
